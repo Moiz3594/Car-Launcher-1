@@ -11,12 +11,13 @@ workflows:
           ls -la
           for z in *.zip; do unzip -o "$z" -d project; done
           ls -la project
+          find project -maxdepth 3 -type d
       - name: Build debug APK
         script: |
-          GRADLEW=$(find project -name gradlew -type f | head -1)
-          echo "Found: $GRADLEW"
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          cd project/CarLauncher
+          pwd
+          ls -la
+          which gradle || brew install gradle
+          gradle assembleDebug --stacktrace
     artifacts:
       - "**/*.apk"
