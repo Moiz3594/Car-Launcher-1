@@ -11,12 +11,13 @@ workflows:
           ls -la
           for z in *.zip; do unzip -o "$z" -d project; done
           ls -la project
-          find project -maxdepth 3 -type d
       - name: Build debug APK
         script: |
           cd project/CarLauncher
           pwd
-          ls -la
+          find . -type f -name "*_[0-9].*" -print -delete
+          find . -type f -name "*_[0-9][0-9].*" -print -delete
+          find . -name "*.kt" | sort
           which gradle || brew install gradle
           gradle assembleDebug --stacktrace
     artifacts:
