@@ -14,11 +14,20 @@ workflows:
       - name: Build debug APK
         script: |
           cd project/CarLauncher
-          pwd
           find . -type f -name "*_[0-9].*" -print -delete
           find . -type f -name "*_[0-9][0-9].*" -print -delete
-          find . -name "*.kt" | sort
+          grep -rn "componentName" app/src || true
+          python3 - << 'PY'
+          import pathlib, re
+          for p in pathlib.Path('app/src').rglob('*.kt'):
+              t=p.read_text(errors='ignore')
+              n=re.sub(r'(\w+)\.componentName', r'\1.packageName', t)
+              if n!=t:
+                  print('patched',p)
+                  p.write_text(n)
+          PY
+          grep -rn "componentName" app/src || true
           which gradle || brew install gradle
-          gradle assembleDebug --stacktrace
+          gradle assembleDebug
     artifacts:
       - "**/*.apk"
