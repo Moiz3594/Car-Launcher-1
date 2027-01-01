@@ -1,0 +1,52 @@
+workflows:
+  android-workflow:
+    name: Build APK
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      java: 17
+    scripts:
+      - name: Analyze Ignis
+        script: |
+          ls -lh Ignis.apk
+          python3 - << 'PY'
+          import zipfile, re
+          z=zipfile.ZipFile('Ignis.apk')
+          names=z.namelist()
+          print('TOTAL_FILES',len(names))
+          for n in names:
+              if n.startswith(('res/layout','res/drawable','assets/')) or n in ('AndroidManifest.xml','resources.arsc'):
+                  print(n)
+          print('---DEX STRINGS---')
+          txt=b''
+          for n in names:
+              if n.endswith('.dex'):
+                  txt+=z.read(n)
+          s=re.findall(rb'[ -~]{4,}',txt)
+          keys=[b'Activity',b'Fragment',b'ignis',b'Ignis',b'launcher',b'Launcher',b'speed',b'gauge',b'music',b'navi',b'bluetooth',b'car']
+          seen=set()
+          for x in s:
+              if any(k.lower() in x.lower() for k in keys) and x not in seen:
+                  seen.add(x); print(x.decode(errors='ignore')[:180])
+          PY
+      - name: Unzip project
+        script: |
+          for z in *.zip; do unzip -o "$z" -d project; done
+          ls -la project
+      - name: Build debug APK
+        script: |
+          cd project/CarLauncher
+          find . -type f -regex ".*_[0-9][0-9_]*\..*" -print -delete
+          python3 - << 'PY'
+          import pathlib, re
+          for p in pathlib.Path('app/src').rglob('*.kt'):
+              t=p.read_text(errors='ignore')
+              n=re.sub(r'getActiveSessions\(\s*componentName[^)]*\)', 'getActiveSessions(null)', t)
+              n=re.sub(r'\bcomponentName\b', 'null', n)
+              if n!=t:
+                  p.write_text(n)
+          PY
+          which gradle || brew install gradle
+          gradle assembleDebug
+    artifacts:
+      - "**/*.apk"
